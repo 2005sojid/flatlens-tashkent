@@ -10,7 +10,7 @@ import re
 from html import escape
 
 import numpy as np
-from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Keyboard, LinkPreviewOptions, Update
+from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Keyboard, InputMediaPhoto, LinkPreviewOptions, Update
 from telegram.constants import ChatAction, ParseMode
 from telegram.error import TelegramError
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
@@ -26,6 +26,7 @@ log = logging.getLogger("flatlens")
 NO_PREVIEW = LinkPreviewOptions(is_disabled=True)
 MANUAL_LINE = re.compile(r"^\s*(\d{1,2})\s+(\d+(?:[.,]\d+)?)\s+(\d{1,2})\s*/\s*(\d{1,2})\s+\$?([\d ,]+)\s*\$?\s*$")
 MAX_MANUAL_PHOTOS = 15
+ALBUM = 10               # Telegram sends at most 10 photos in one album
 
 HELP = """<b>FlatLens</b> checks apartment listings in Tashkent.
 
@@ -67,8 +68,8 @@ async def send_report(update, context, row, photos, status):
     if r.photos:
         await chat.send_photo(photo_card(r))
     buttons = []
-    if r.condition["n_interior"]:
-        buttons.append([Button("🔥 What did the network look at?", callback_data="heat")])
+    if r.photos:
+        buttons.append([Button("🔥 What did the network look at? (every photo)", callback_data="heat")])
     await chat.send_message(report_text(r), parse_mode=ParseMode.HTML, link_preview_options=NO_PREVIEW,
                             reply_markup=Keyboard(buttons) if buttons else None)
     await status.delete()
@@ -89,13 +90,26 @@ async def on_heat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if r is None:
         await update.effective_chat.send_message("Send the link again, please: I do not remember this listing any more.")
         return
+    chat = update.effective_chat
+    status = await chat.send_message(f"🔥 Drawing Grad-CAM for {len(r.photos)} photos...")
+    cards = await run_model(heat_cards, r)
+    for k in range(0, len(cards), ALBUM):
+        part = cards[k:k + ALBUM]
+        if len(part) == 1:
+            await chat.send_photo(part[0])
+        else:
+            await chat.send_media_group([InputMediaPhoto(card) for card in part])
+    await status.delete()
+
+
+def heat_cards(r):
+    """Grad-CAM of every photo of the listing, for the class the network chose."""
     p = r.table[P_COLS].values
-    inside = np.where(p.argmax(1) > 0)[0]
-    best = inside[np.argsort(-p[inside, r.condition["cond"]])[:2]]
-    for i in best:
+    cards = []
+    for i, photo in enumerate(r.photos):
         c = int(p[i].argmax())
-        cam = await run_model(State.analyzer.photo_model.heatmap, r.photos[i], c)
-        await update.effective_chat.send_photo(heat_card(r.photos[i], cam, c, p[i, c]))
+        cards.append(heat_card(photo, State.analyzer.photo_model.heatmap(photo, c), c, p[i, c], number=i + 1))
+    return cards
 
 
 # ---- saved examples

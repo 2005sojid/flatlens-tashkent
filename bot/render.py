@@ -55,8 +55,8 @@ def photo_card(report):
     return jpeg(im)
 
 
-def heat_card(photo, cam, cls, prob):
-    """Photo and the same photo with the places that decided the class."""
+def heat_card(photo, cam, cls, prob, number=None):
+    """Photo and the same photo with the places that decided the class. number: photo number in the listing."""
     size = 480
     a = photo.resize((size, size))
     h = np.asarray(Image.fromarray((cam * 255).astype(np.uint8)).resize((size, size), Image.BICUBIC)) / 255.0
@@ -65,7 +65,8 @@ def heat_card(photo, cam, cls, prob):
     b = Image.fromarray((np.asarray(a) * (1 - alpha) + colour * alpha).astype(np.uint8))
     im = Image.new("RGB", (size * 2 + 8, size + 44), COLORS[cls])
     im.paste(a, (0, 0)), im.paste(b, (size + 8, 0))
-    ImageDraw.Draw(im).text((12, size + 8), f"{NAMES[cls]}  {prob:.0%}: what the network looked at", fill="white", font=font(22))
+    head = f"Photo {number} · " if number else ""
+    ImageDraw.Draw(im).text((12, size + 8), f"{head}{NAMES[cls]}  {prob:.0%}: what the network looked at", fill="white", font=font(22))
     return jpeg(im)
 
 

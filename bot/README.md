@@ -23,6 +23,7 @@ python -m bot.main     # USER_BOT_TOKEN in .env
 | verdict | above the range 🔴, inside 🟢, below 🔵 |
 | the same, but renovated | fair price of the same apartment among fresh ones (for unfinished and old) |
 | same apartment, developer's picture | the same photo in other listings (dHash) |
+| 🔥 button | Grad-CAM of every photo of the listing: the places that decided its class, albums of 10 |
 
 ## On another laptop
 

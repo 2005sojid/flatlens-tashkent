@@ -81,7 +81,7 @@ F1 by class: 0.96 / 0.93 / 0.84 / 0.90. On all 600 test photos FlatNet agrees wi
 For one photo and one class: how much every place of the last 7 × 7 map pushed the answer to this class.
 Each of the 384 channels gets a weight, the mean gradient of the class score; the picture is the weighted sum of the
 channels, only the positive part, stretched to the photo.
-Red = decided most, green = a little, no colour = not used. The bot shows it with the button "What did the network look at?".
+Red = decided most, green = a little, no colour = not used. The bot draws it for every photo of a listing (button "What did the network look at?") and for a single photo sent to it.
 
 ![Grad-CAM](results/gradcam.jpg)
 
