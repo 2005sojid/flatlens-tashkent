@@ -1,0 +1,5 @@
+approach,macro_f1,accuracy,accuracy_random,agree_with_people,f1_0,f1_1,f1_2,f1_3,n
+most frequent class,0.159,0.466,0.632,0.463,0.0,0.0,0.0,0.636,506
+HOG + linear SVM,0.555,0.579,0.575,0.543,0.703,0.487,0.407,0.625,506
+colour histogram + softmax regression,0.706,0.743,0.755,0.691,0.769,0.559,0.7,0.795,506
+"CLIP + softmax regression (pretrained, reference only)",0.94,0.941,0.932,0.87,0.972,0.945,0.893,0.948,506

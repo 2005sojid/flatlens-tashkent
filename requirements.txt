@@ -1,6 +1,12 @@
+# data collection
 requests
+# config
 python-dotenv
+# data and models
 numpy
+scipy
 pandas
 pillow
+torch
+# bots
 python-telegram-bot
