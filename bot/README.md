@@ -23,3 +23,17 @@ python -m bot.main     # USER_BOT_TOKEN in .env
 | verdict | above the range 🔴, inside 🟢, below 🔵 |
 | the same, but renovated | fair price of the same apartment among fresh ones (for unfinished and old) |
 | same apartment, developer's picture | the same photo in other listings (dHash) |
+
+## On another laptop
+
+Nothing is trained there, the bot only loads `models/demo`. A GPU is not needed.
+
+1. Python 3.12, then the setup from the main README (`pip install -r requirements.txt`, about 1 GB with torch).
+2. Copy the folder `models/demo` (about 75 MB, the photo model, the price models, the catalog of apartments and
+   the saved examples) into the same place: `models/demo`.
+3. `.env` with `USER_BOT_TOKEN`.
+4. `python -m bot.main`, wait for "Bot ... is ready" (first start about a minute).
+
+One token = one running bot. If the same token runs on two computers, Telegram answers "Conflict" to one of them:
+stop the bot on the other computer (`windows\stop.bat`) or make a separate bot with @BotFather.
+`/examples` works even when OLX is not reachable.
