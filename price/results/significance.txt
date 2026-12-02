@@ -1,0 +1,4 @@
+condition by photos against no photos: error smaller by 1.08 points, 95% interval 0.62 .. 1.50
+condition by photos against the seller's words: error smaller by 0.34 points, 95% interval -0.03 .. 0.74
+similar apartments against the price model alone: error smaller by 0.14 points, 95% interval -0.12 .. 0.43
+the whole system against no photos: error smaller by 1.22 points, 95% interval 0.75 .. 1.72

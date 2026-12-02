@@ -1,0 +1,5 @@
+approach,median_error_%,mean_error_%,within_10%
+parameters,14.41,21.97,38.3
++ place,11.97,16.13,43.7
++ place + condition by photos,11.44,15.66,44.5
++ place + condition + look by photos (bot),10.65,15.33,46.9

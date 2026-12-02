@@ -1,0 +1,9 @@
+approach,median_error_%,mean_error_%,within_10%
+district median (baseline),19.04,24.64,28.0
+linear regression,18.14,23.5,29.8
+"neural network, 2 hidden layers",13.91,19.9,38.0
+boosted trees: parameters,13.63,19.0,39.1
++ place from the text,11.36,15.19,45.6
++ place + seller's words (comparison only),10.62,14.62,47.8
++ place + condition by photos (price model),10.27,14.04,49.1
+"fair price: 40 similar apartments, corrected (final)",10.14,14.06,49.6
