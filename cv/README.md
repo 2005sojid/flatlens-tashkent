@@ -5,6 +5,7 @@ python -m cv.photos        # pack the photos into one file
 python -m cv.train         # -> models/flatnet.pt
 python -m cv.apartments    # condition and look of every apartment
 python -m cv.baselines     # comparison table
+python -m cv.figures       # confusion matrix and Grad-CAM pictures
 ```
 
 **FlatNet** (`model.py`): our CNN, 8 residual blocks, 7.8 M parameters, random initial weights.
@@ -65,6 +66,27 @@ Step 3 with 95% sureness instead of 80% gave 0.840 against 0.845: sure photos ar
 
 macro-F1 = F1 of every class, averaged: a rare class counts as much as a frequent one.
 F1 by class: 0.96 / 0.93 / 0.84 / 0.90. On all 600 test photos FlatNet agrees with people on 84%, as two people do with each other.
+
+**Mistakes on the test** (rows: people, columns: FlatNet). Most of them are old ↔ fresh, the same border people argue about.
+
+| people \ FlatNet | not an apartment | unfinished | old | fresh |
+|---|---|---|---|---|
+| not an apartment | **107** | 0 | 0 | 4 |
+| unfinished | 2 | **48** | 2 | 1 |
+| old | 0 | 0 | **94** | 12 |
+| fresh | 3 | 3 | 21 | **209** |
+
+## Grad-CAM: where the network looks
+
+For one photo and one class: how much every place of the last 7 × 7 map pushed the answer to this class.
+Each of the 384 channels gets a weight, the mean gradient of the class score; the picture is the weighted sum of the
+channels, only the positive part, stretched to the photo.
+Red = decided most, green = a little, no colour = not used. The bot shows it with the button "What did the network look at?".
+
+![Grad-CAM](results/gradcam.jpg)
+
+It shows a region, not exact objects: the map is only 7 × 7. It helps to see that the network looks at walls, window
+and floor, not at the OLX watermark.
 
 ## Apartment
 
