@@ -22,7 +22,7 @@ with a pause, no names or phone numbers. Collected in November 2026.
 | price outside $10k-3M | 199 |
 | area outside 15-500 m² or rooms outside 1-10 | 231 |
 | price per m² outside $300-10k | 36 |
-| floor above the number of floors | 162 |
+| floor above the number of floors, or over 60 floors | 162 |
 | copies of the same apartment | 18 285 |
 
 Copies: the same district, rooms, area, floor, floors, stated renovation and market, prices within 10%. We keep the one with

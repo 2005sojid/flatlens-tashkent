@@ -62,7 +62,7 @@ def clean(d):
 
     n = len(d)
     d = d[(d.floor <= d.total_floors) & (d.total_floors <= 60)]
-    log("floor above number of floors", n, len(d))
+    log("floor above number of floors (or over 60 floors)", n, len(d))
 
     return fix_fields(d)
 
@@ -79,11 +79,8 @@ def fix_fields(d):
 
 def merge_copies(d):
     """Several agents post the same flat under different ids.
-
-    Copies = same district, rooms, area, floor, floors, renovation, market type,
-    and prices within 10% of the cheapest copy. Keep the copy with most photos and
-    use the median price of the group.
-    """
+    Copies = same district, rooms, area, floor, floors, renovation, market and price within 10%.
+    We keep the copy with most photos and use the median price."""
     d = d.assign(area_key=d.total_area.round(), rep_key=d.repairs.fillna("-"))
     key = ["district_id", "number_of_rooms", "area_key", "floor", "total_floors",
            "rep_key", "type_of_market"]

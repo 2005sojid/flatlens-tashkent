@@ -19,13 +19,9 @@ def f1_per_class(m):
 
 
 def score(L, proba):
-    """L: rows of cv.labels.load_labels; proba: N x 4.
-
-    macro_f1, accuracy, f1_*: photos with an undisputed label;
-    accuracy_random: the same, only randomly picked photos (the natural mix of classes);
-    agree_with_people: share of all votes equal to the prediction, disputed photos included
-    (two people agree with each other on 84%).
-    """
+    """L: rows of cv.labels.load_labels, proba: N x 4.
+    macro_f1, accuracy, f1_*: only photos where people agree; accuracy_random: only random photos;
+    agree_with_people: share of all votes equal to the prediction (two people agree on 84%)."""
     pred = proba.argmax(1)
     c = L.clear.values
     m = confusion(L.label.values[c], pred[c])

@@ -90,7 +90,7 @@ def parse(offer):
         "business": offer.get("business"),       # True = agency / developer
         "district_id": district.get("id"),
         "district": district.get("name"),
-        "lat": geo.get("lat"),                   # OLX blurs it (radius ~ km), still fine for distance
+        "lat": geo.get("lat"),                   # not used: often just the centre of the city
         "lon": geo.get("lon"),
         "price": price.get("value"),
         "currency": price.get("currency"),

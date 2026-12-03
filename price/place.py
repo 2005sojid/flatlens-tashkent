@@ -1,16 +1,12 @@
-"""Place: how expensive is the spot named in the listing text. One number per listing.
+"""Place: how expensive is the spot named in the listing text, one number per listing.
 
-The district is too rough: inside one district a quarter or a new complex can cost 30% more than the next one.
-Sellers name the spot in the title: "Юнусабад 14", "Ц-5", "ЖК Boulevard". The map point of OLX does not help,
-most listings have the centre of the city or of the district there.
+District is too rough, but sellers write the spot in the title: "Юнусабад 14", "Ц-5", "ЖК Boulevard".
+(The OLX map point is often just the centre of the city, so we can't use it.)
 
-    1. words: the words of the title, pairs of title words ("юнусабад 14") and the words of the first
-       600 letters of the description. Renovation and price words are removed: they are what the seller
-       claims, not where the flat is.
-    2. ridge regression on the train listings: log price per m2 = mean + sum of the weights of the words.
-       Words that appear in fewer than 15 listings are skipped.
-    3. place of a listing = that sum. Examples of weights: "жк boulevard" +31%, "tashkent city" +18%,
-       "сергели" -12%, "спутник" -11%.
+1. words of the title, pairs of title words ("юнусабад 14") and words of the first 600 letters of the
+   description, without renovation and price words (that is what the seller claims, not where the flat is)
+2. ridge regression on train listings: log price per m2 = mean + sum of word weights (words in < 15 listings skipped)
+3. place = this sum. Examples: "жк boulevard" +31%, "tashkent city" +18%, "сергели" -12%
 """
 import re
 

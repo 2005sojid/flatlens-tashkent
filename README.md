@@ -72,6 +72,7 @@ python -m data.scrape            # listings
 python -m data.clean
 python -m data.download_photos
 python -m data.photo_dups        # copies
+                                 # labels are already in data/processed/photo_labels.csv (labeling/)
 python -m cv.photos              # pack the photos
 python -m cv.train               # photo model, about an hour on a GPU
 python -m cv.apartments          # condition and look of every apartment

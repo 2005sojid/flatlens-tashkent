@@ -29,8 +29,8 @@ The network sees only photos: no prices, no words of sellers.
 
 **Step 1 in plain words.** 2173 labels are few for 7.8 M parameters, so first the network learns to see on all photos.
 
-1. Two random pieces are cut from every photo (30–100% of its width), slightly turned, sometimes mirrored,
-   brighter or darker, warmer or colder.
+1. Two random pieces are cut from every photo (from 30% of the photo to the whole photo), slightly turned,
+   sometimes mirrored, brighter or darker, warmer or colder.
 2. A batch of 224 photos gives 448 pieces, the network turns every piece into 128 numbers.
 3. Every piece has to find its pair among the other 447: the pair has the closest numbers.
    The right answer is known without people, so all 200 026 photos are used.
@@ -48,6 +48,7 @@ This kind of training is called contrastive learning (the idea of SimCLR, Chen e
 | find photos of the same apartment | 0.807 | 0.819 |
 | **find two pieces of the same photo** | **0.835** | **0.845** |
 
+The other step 1 variants were tried only in this comparison, `train.py` keeps the best one.
 On the test: our labels only 0.87 → with step 1 0.90 → with step 3 0.91.
 
 Step 3 with 95% sureness instead of 80% gave 0.840 against 0.845: sure photos are fewer and the easiest ones.

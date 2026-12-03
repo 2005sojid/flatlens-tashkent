@@ -48,11 +48,8 @@ def find_similar(x, catalog, skip_groups=(), cond=None, k=K, units=UNITS, use_lo
 
 
 def fair_price(estimate, near):
-    """Fair price per m2. estimate: log price per m2 of this apartment by the price model.
-
-    Every similar apartment is corrected for what is different in it: if the model says it should cost 5% more
-    than ours, we take 5% off its price. The fair price is the median of the corrected prices.
-    """
+    """Fair price per m2 = median of the corrected prices of the similar apartments.
+    If the model says a similar one should cost 5% more than ours, we take 5% off its price."""
     if len(near) < MIN_SIMILAR:
         return float(np.exp(estimate))
     corrected = near.price_m2 * np.exp(estimate - near.estimate)
