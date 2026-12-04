@@ -1,4 +1,4 @@
-"""Report -> Telegram text and pictures."""
+"""Report -> telegram text and pictures"""
 import io
 from html import escape
 
@@ -35,7 +35,6 @@ def jpeg(im):
 
 
 def photo_card(report):
-    """All photos of the listing, each with its class."""
     n = len(report.photos)
     cols = min(3 if n <= 9 else 4, n)
     rows = (n + cols - 1) // cols
@@ -47,7 +46,7 @@ def photo_card(report):
         c = int(probs[i].argmax())
         x, y = gap + i % cols * (SQUARE + gap), gap + i // cols * (SQUARE + strip + gap)
         p = photo.resize((SQUARE, SQUARE))
-        if c == 0:                                  # ignored photos are faded
+        if c == 0:                                  # fade ignored ones
             p = Image.blend(p, Image.new("RGB", p.size, (245, 245, 245)), 0.55)
         im.paste(p, (x, y))
         dr.rectangle([x, y + SQUARE, x + SQUARE, y + SQUARE + strip], fill=COLORS[c])
@@ -56,7 +55,7 @@ def photo_card(report):
 
 
 def heat_card(photo, cam, cls, prob, number=None):
-    """Photo and the same photo with the places that decided the class. number: photo number in the listing."""
+    """photo and its grad-cam side by side"""
     size = 480
     a = photo.resize((size, size))
     h = np.asarray(Image.fromarray((cam * 255).astype(np.uint8)).resize((size, size), Image.BICUBIC)) / 255.0

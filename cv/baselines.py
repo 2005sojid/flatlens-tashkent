@@ -1,8 +1,6 @@
-"""Simple approaches for the comparison table.
+"""Baselines for the comparison table: majority class, HOG + SVM, colour histogram, CLIP.
 
-    python -m cv.baselines       # -> cv/results/baselines.csv
-
-Most frequent class; HOG + linear SVM; colour histogram + softmax regression; CLIP + softmax regression (reference only).
+    python -m cv.baselines   # -> cv/results/baselines.csv
 """
 import numpy as np
 import torch
@@ -16,14 +14,14 @@ from cv.photos import Pack
 
 
 def colour_histogram(x, bins=8):
-    """Share of pixels in every cell of an 8x8x8 colour cube."""
+    """share of pixels per cell of 8x8x8 colour cube"""
     q = (x.reshape(-1, 3) // (256 // bins)).astype(int)
     h = np.bincount(q[:, 0] * bins * bins + q[:, 1] * bins + q[:, 2], minlength=bins ** 3)
     return np.sqrt(h / h.sum())
 
 
 def hog(x, cell=16, bins=9):
-    """Histogram of edge directions in every 16x16 cell, normalized by blocks of 2x2 cells."""
+    """simple HOG: 16x16 cells, normalized over 2x2 blocks"""
     g = x.astype(np.float32).mean(2)
     gx, gy = np.zeros_like(g), np.zeros_like(g)
     gx[:, 1:-1], gy[1:-1] = g[:, 2:] - g[:, :-2], g[2:] - g[:-2]
@@ -37,7 +35,7 @@ def hog(x, cell=16, bins=9):
 
 
 def linear_model(X, Y, loss, l2, steps=1500):
-    """Linear classifier trained by gradient descent. loss: "softmax" or "hinge" (SVM, one class against the rest)."""
+    """loss is "softmax" or "hinge" (one-vs-rest SVM)"""
     X, Y = torch.tensor(X, dtype=torch.float32), torch.tensor(Y, dtype=torch.float32)
     w = 1 / Y.sum(0).sqrt()
     w = w / w.mean()
@@ -57,11 +55,11 @@ def linear_model(X, Y, loss, l2, steps=1500):
 
 
 def run(name, features, L, loss, rows):
-    """Regularization strength is chosen on validation."""
     tr, va, te = [(L.split == s).values for s in ("train", "val", "test")]
     mu, sd = features[tr].mean(0), features[tr].std(0) + 1e-3
     Z = (features - mu) / sd
     Y = L[[f"p{c}" for c in range(N_CLASSES)]].values
+    # pick l2 on val
     fits = [linear_model(Z[tr], Y[tr], loss, l2) for l2 in (1e-4, 1e-3, 1e-2, 1e-1)]
     best = int(np.argmax([score(L[va], f(Z[va]))["accuracy"] for f in fits]))
     rows.append({"approach": name, **score(L[te], fits[best](Z[te]))})

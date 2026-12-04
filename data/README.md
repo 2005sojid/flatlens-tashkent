@@ -25,6 +25,18 @@ with a pause, no names or phone numbers. Collected in November 2026.
 | floor above the number of floors, or over 60 floors | 162 |
 | copies of the same apartment | 18 285 |
 
+Examples from the raw data:
+
+| raw listing | problem | after cleaning |
+|---|---|---|
+| $1 476 for 105 m² | price per m² instead of the full price | removed |
+| $62 500 for 5 848 m², 2 rooms | area typed wrong | removed |
+| floor 11 of 1 | floor above the number of floors | removed |
+| ceiling 280 | centimetres | 2.8 m |
+| year "1980 - 1989" | a range | 1984 (middle) |
+| price in sum (500 listings) | other currency | the $ price OLX gives |
+| the same flat posted several times | copies | one row, median price |
+
 Copies: the same district, rooms, area, floor, floors, stated renovation and market, prices within 10%. We keep the one with
 most photos and take the median price.
 

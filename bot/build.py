@@ -1,6 +1,6 @@
-"""Collect everything the bot needs into models/demo.
+"""Copies everything the bot needs to models/demo.
 
-    python -m bot.build
+python -m bot.build
 """
 import json
 import shutil
@@ -16,11 +16,11 @@ from price.train import fair_prices, load_apartments, look_scale
 
 KEEP = ["url", "price_usd", "price_m2", "area_m2", "rooms", "floor", "floors_total", "year_built", "district", "market",
         "group", "n_interior", "cond", "score", "place", "estimate"]
-LOW, HIGH = 0.2, 0.8        # the fair range covers the middle 60% of apartments
+LOW, HIGH = 0.2, 0.8        # middle 60%
 
 
 def price_range(d):
-    """How far the asking price is from the fair price on validation apartments."""
+    """asking / fair price on val apartments"""
     v = d[d.split == "val"]
     low, high = np.quantile(v.price_m2 / fair_prices(v, d), [LOW, HIGH])
     print(f"fair range {low:.3f} .. {high:.3f} of the fair price")
@@ -36,7 +36,7 @@ def photo_hashes(ids):
 
 
 def save_examples(d):
-    """Test apartments of different kinds; the photos are copied so they open without internet."""
+    # some test flats of different kinds, photos copied for offline use
     out = DEMO_DIR / "examples"
     shutil.rmtree(out, ignore_errors=True)
     raw = pd.read_csv(RAW_CSV, low_memory=False).drop_duplicates("id").set_index("id", drop=False)

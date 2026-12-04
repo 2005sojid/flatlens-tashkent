@@ -1,15 +1,4 @@
-"""FlatNet: our convolutional network. One photo in, one of four classes out.
-
-    photo      3 x 224 x 224
-    stem       two 3x3 convolutions with stride 2      64 x 56 x 56
-    stage 1    2 residual blocks                       64 x 56 x 56
-    stage 2    2 residual blocks, stride 2            128 x 28 x 28
-    stage 3    2 residual blocks, stride 2            256 x 14 x 14
-    stage 4    2 residual blocks, stride 2            384 x  7 x  7
-    average over the 7x7 places, dropout, one linear layer -> 4 classes
-
-Random initial weights, nothing pretrained. The network sees only the photo.
-"""
+"""FlatNet: small ResNet-like CNN, 224x224 photo -> 4 classes. No pretrained weights."""
 import torch.nn as nn
 import torch.nn.functional as F
 
@@ -23,7 +12,7 @@ def conv_bn(c_in, c_out, kernel, stride):
 
 
 class Block(nn.Module):
-    """Residual block: two convolutions, and the input is added to the output so that gradients pass easily."""
+    """residual block, 2 convs + skip"""
 
     def __init__(self, c_in, c_out, stride):
         super().__init__()
@@ -50,7 +39,7 @@ class FlatNet(nn.Module):
         self.classify = nn.Linear(c_in, n_outputs)
 
     def features(self, x):
-        """384 x 7 x 7 map: what the network found in every place of the photo."""
+        """384 x 7 x 7 feature map"""
         return self.blocks(self.stem(x))
 
     def head(self, fmap):
@@ -61,5 +50,4 @@ class FlatNet(nn.Module):
 
 
 def normalize(x):
-    """Pixels 0..255 -> numbers around 0."""
     return (x.float() / 255 - 0.5) / 0.25

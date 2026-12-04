@@ -1,6 +1,6 @@
-"""Clean raw listings and merge copies of the same apartment.
+"""Clean raw listings and merge duplicate flats.
 
-    python -m data.clean      # -> data/processed/listings_clean.csv
+    python -m data.clean
 """
 import re
 
@@ -9,9 +9,9 @@ import pandas as pd
 
 from config import CLEAN_CSV, RAW_CSV
 
-MIN_PRICE, MAX_PRICE = 10_000, 3_000_000     # below 10k it is rent or price per m2
-MIN_PPM, MAX_PPM = 300, 10_000               # $ per m2
-MAX_PRICE_GAP = 1.10                         # copies of one flat differ by < 10% in price
+MIN_PRICE, MAX_PRICE = 10_000, 3_000_000     # below 10k it's rent or price per m2
+MIN_PPM, MAX_PPM = 300, 10_000
+MAX_PRICE_GAP = 1.10                         # copies differ by < 10% in price
 
 
 def log(step, before, after):
@@ -19,7 +19,7 @@ def log(step, before, after):
 
 
 def fix_ceiling(h):
-    """Sellers write 3, 280 (cm) or 28 (dm). Keep 2.2-6 m."""
+    # sellers write 3, 280 or 28
     if pd.isna(h):
         return np.nan
     while h > 10:
@@ -28,10 +28,10 @@ def fix_ceiling(h):
 
 
 def build_year(label):
-    """'1980 - 1989' -> 1985, '2024' -> 2024, 'старше 1960' -> 1955."""
+    """'1980 - 1989' -> 1984, '2024' -> 2024, 'старше 1960' -> 1955."""
     if pd.isna(label):
         return np.nan
-    label = str(label)          # pandas reads some years as numbers
+    label = str(label)          # some come as numbers
     if "старше" in label:
         return 1955
     years = [int(y) for y in re.findall(r"\d{4}", label)]
@@ -68,7 +68,7 @@ def clean(d):
 
 
 def fix_fields(d):
-    """Optional fields: wrong values become NaN, the row stays."""
+    # bad optional values -> NaN, keep the row
     d = d.copy()
     d["ceiling_height"] = d.ceiling_height.apply(fix_ceiling)
     d.loc[d.kitchen_area >= d.total_area, "kitchen_area"] = np.nan
@@ -78,9 +78,7 @@ def fix_fields(d):
 
 
 def merge_copies(d):
-    """Several agents post the same flat under different ids.
-    Copies = same district, rooms, area, floor, floors, renovation, market and price within 10%.
-    We keep the copy with most photos and use the median price."""
+    # same flat posted by several agents, keep one with most photos + median price
     d = d.assign(area_key=d.total_area.round(), rep_key=d.repairs.fillna("-"))
     key = ["district_id", "number_of_rooms", "area_key", "floor", "total_floors",
            "rep_key", "type_of_market"]
@@ -89,7 +87,7 @@ def merge_copies(d):
     groups, gid, prev_key, start_price = [], 0, None, 0
     for k, price in zip(d[key].itertuples(index=False), d.price_usd):
         if k != prev_key or price > start_price * MAX_PRICE_GAP:
-            gid, prev_key, start_price = gid + 1, k, price   # new apartment
+            gid, prev_key, start_price = gid + 1, k, price
         groups.append(gid)
     d["group"] = groups
 
@@ -102,7 +100,6 @@ def merge_copies(d):
 
 
 def table(d):
-    """Columns of listings_clean.csv."""
     return pd.DataFrame({
         "id": d.id,
         "url": d.url,
@@ -125,7 +122,7 @@ def table(d):
         "bathroom": d.wc,
         "furnished": d.furnished.map({"Да": 1, "Нет": 0}),
         "business": d.business.astype(int),
-        "renovation_text": d.repairs,          # what the seller claims
+        "renovation_text": d.repairs,          # seller's claim
         "created": d.created_time.str[:10],
         "n_copies": d.n_copies,
         "n_photos": d.n_photos,

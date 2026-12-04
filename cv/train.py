@@ -1,13 +1,11 @@
-"""Training of FlatNet from random weights. One network, three steps.
+"""Trains FlatNet from scratch in 3 steps.
 
-    python -m cv.train      # -> models/flatnet.pt, cv/results/flatnet.csv (about an hour on an RTX 5070 Ti)
+    python -m cv.train   # -> models/flatnet.pt, cv/results/flatnet.csv (~1 hour on RTX 5070 Ti)
 
-    step 1  look      200 000 photos without labels: find two pieces of the same photo among pieces of other photos
-    step 2  learn     2173 photos labeled by people: the four classes
-    step 3  practise  the network labels the 200 000 photos itself, the sure answers are used to train it again
-
-Only photos are used: no prices, no words of sellers. Apartments with validation and test labels (and their copies)
-are never trained on.
+step 1: 200k unlabeled photos, find two crops of the same photo in the batch
+step 2: 2173 human-labeled photos, 4 classes
+step 3: net labels the 200k photos itself, trains again on the sure ones
+val/test apartments and their copies are never used in training
 """
 import json
 import time
@@ -25,12 +23,12 @@ from cv.photos import Pack, augment, in_order, shuffled
 from data.split import listing_groups
 
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
-SURE = 0.8               # step 3 keeps a photo if the network is at least this sure
+SURE = 0.8               # min confidence for step 3
 VOTES = [f"p{c}" for c in range(N_CLASSES)]
 
 
 def new_network(start=None):
-    """start: take the weights of this network, except the last layer."""
+    """copy weights from start, except the last layer"""
     net = FlatNet()
     if start is not None:
         weights = {k: v for k, v in start.state_dict().items() if not k.startswith("classify")}
@@ -39,13 +37,13 @@ def new_network(start=None):
 
 
 def forward(net, x):
-    with torch.autocast(DEV, dtype=torch.bfloat16):          # half precision: faster
+    with torch.autocast(DEV, dtype=torch.bfloat16):          # bf16 is faster
         return net(x.to(memory_format=torch.channels_last)).float()
 
 
 @torch.no_grad()
 def predict(net, pack, names):
-    """Class probabilities of every photo (mean of the photo and its mirror image)."""
+    # mean of photo and its mirror
     net.eval()
     out = []
     for _, x in pack.stream(names, in_order(len(names), 256)):
@@ -55,7 +53,7 @@ def predict(net, pack, names):
 
 
 class Average:
-    """Moving average of the weights during training: smoother and usually more accurate than the last step."""
+    """EMA of the weights, usually a bit better than the last step"""
 
     def __init__(self, net, decay):
         self.decay, self.step = decay, 0
@@ -72,7 +70,7 @@ class Average:
 
 
 class Trainer:
-    """AdamW, the learning rate goes up and then down (one cycle), gradients are clipped, weights are averaged."""
+    """AdamW + one cycle lr + grad clipping + EMA"""
 
     def __init__(self, net, lr, steps, decay):
         self.net = net
@@ -96,13 +94,13 @@ class Trainer:
 
 
 def class_weights(targets):
-    """Rare classes count more."""
+    """rare classes count more"""
     w = 1 / targets.sum(0).sqrt()
     return w / w.mean()
 
 
 def class_loss(logits, target, weight):
-    """Cross-entropy with soft targets (two people disagree -> 50% / 50%) and a little label smoothing."""
+    """cross-entropy with soft targets and a bit of label smoothing"""
     target = target * 0.95 + 0.05 / N_CLASSES
     loss = -(target * F.log_softmax(logits, 1)).sum(1)
     w = target @ weight
@@ -110,14 +108,14 @@ def class_loss(logits, target, weight):
 
 
 def human_photos(pack):
-    """Photos labeled by people, train part only: photos and targets, both on the GPU."""
+    """train split only, everything goes to GPU"""
     L = load_labels()
     L = L[L.split == "train"]
     return pack.batch(L.photo.tolist()).to(DEV), torch.tensor(L[VOTES].values, dtype=torch.float32, device=DEV)
 
 
 def photos_to_practise(pack):
-    """All photos except the apartments with validation and test labels and their copies."""
+    """all photos except val/test apartments and their copies"""
     L = load_labels()
     closed = listing_groups(L.id[L.split != "train"])
     names = np.array(list(pack.index))
@@ -126,7 +124,7 @@ def photos_to_practise(pack):
 
 
 class Pieces(nn.Module):
-    """FlatNet that returns 128 numbers of length 1 instead of classes (only for step 1)."""
+    """step 1 only: FlatNet -> unit vector of 128"""
 
     def __init__(self):
         super().__init__()
@@ -138,10 +136,10 @@ class Pieces(nn.Module):
 
 
 def same_photo_loss(a, b, temperature=0.2):
-    """a[i] and b[i] are two pieces of photo i. Every piece has to find its pair among all the others."""
+    """a[i], b[i] are two crops of photo i, each has to find its pair in the batch"""
     z = torch.cat([a, b])
     similarity = z @ z.T / temperature
-    similarity.fill_diagonal_(-1e9)            # not itself
+    similarity.fill_diagonal_(-1e9)            # skip itself
     n = len(a)
     pair = torch.cat([torch.arange(n, 2 * n), torch.arange(n)]).to(z.device)
     return F.cross_entropy(similarity, pair)
@@ -176,7 +174,7 @@ def step2_learn(X, Y, start=None, epochs=40, lr=4e-4, batch=64, seed=0):
 
 
 def step3_practise(pack, names, net, start, X, Y, epochs=8, batch=224, human=32, seed=1):
-    """Every batch has 224 photos labeled by the network and 32 labeled by people."""
+    """batch = 224 net-labeled photos + 32 human-labeled"""
     p = predict(net, pack, names)
     sure = p.max(1) >= SURE
     classes = p[sure].argmax(1)

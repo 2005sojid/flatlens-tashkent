@@ -1,9 +1,4 @@
-"""The whole check of one listing, without Telegram: parameters + photos -> Report.
-
-    1. photo model   class of every photo -> condition and look of the apartment
-    2. price model   parameters + place + condition -> estimate
-    3. search        similar apartments -> fair price; copies of the same apartment
-"""
+"""Check of one listing without telegram: parameters + photos -> Report."""
 import io
 import json
 import pickle
@@ -19,28 +14,28 @@ from cv.predict import P_COLS, PhotoModel, apartment_condition, apartment_look
 from price.model import folds
 from price.similar import LOOK, MIN_SIMILAR, fair_price, find_similar, unit_look
 
-# what the seller's word means in our classes
+# seller's renovation field -> our classes
 CLAIM_EN = {"Черновая отделка": "Unfinished", "Предчистовая отделка": "Pre-finished", "Требует ремонта": "Needs renovation",
             "Средний": "Average", "Евроремонт": "Euro renovation", "Авторский проект": "Designer renovation"}
 CLAIM_OK = {"Черновая отделка": {1}, "Предчистовая отделка": {1}, "Требует ремонта": {1, 2}, "Средний": {2, 3},
             "Евроремонт": {3}, "Авторский проект": {3}}
-SURE = 0.6               # below this share of photos the condition is called mixed
+SURE = 0.6               # less than this -> mixed
 
 
 @dataclass
 class Report:
     row: pd.Series
-    photos: list                      # 224x224 images
-    table: pd.DataFrame               # p0..p3 of every photo
-    condition: dict                   # cv.predict.apartment_condition
-    fair: float                       # $ per m2
+    photos: list                      # 224x224
+    table: pd.DataFrame               # p0..p3 per photo
+    condition: dict
+    fair: float                       # $/m2
     low: float
     high: float
     similar: pd.DataFrame
-    copies: pd.DataFrame              # the same flat in other listings
-    reused: int                       # other flats that use the same photos
-    renovated: float = None           # $ per m2 of the same apartment with a fresh renovation
-    stock: list = field(default_factory=list)      # (photo number, number of listings with this photo)
+    copies: pd.DataFrame              # same flat in other listings
+    reused: int                       # other flats with the same photos
+    renovated: float = None           # $/m2 if freshly renovated
+    stock: list = field(default_factory=list)      # (photo no, how many listings have it)
 
     @property
     def price(self):
@@ -48,7 +43,7 @@ class Report:
 
     @property
     def gap(self):
-        """Asking price against the fair price: 0.15 = 15% more expensive."""
+        """0.15 = 15% above fair price"""
         return float(self.row.price_m2 / self.fair - 1)
 
     @property
@@ -57,7 +52,7 @@ class Report:
 
     @property
     def claim_matches(self):
-        """True / False, None when there is nothing to compare."""
+        """None if nothing to compare"""
         ok = CLAIM_OK.get(self.row.renovation_text)
         if ok is None or self.condition["cond"] == 0 or self.condition["confidence"] < SURE:
             return None
@@ -79,7 +74,7 @@ class Analyzer:
             self.hash_ids, self.hashes = z["ids"], z["hashes"]
 
     def look(self, photos):
-        """JPEG bytes -> 224x224 images, class probabilities, look of the apartment, hashes. Broken files are skipped."""
+        """jpeg bytes -> images, class probs, look, hashes"""
         images, hashes = [], []
         for b in photos:
             try:
@@ -93,7 +88,7 @@ class Analyzer:
         return images, table, unit_look(apartment_look(table, look)[None], self.look_mean, self.look_std), hashes
 
     def find_copies(self, lid, hashes):
-        """Listings that share a photo. A photo in many listings is a developer's picture, not a copy."""
+        """photo in too many listings = developer's picture, not a copy"""
         copies, stock = set(), []
         for n, h in enumerate(hashes):
             if h is None:
@@ -107,13 +102,13 @@ class Analyzer:
         return copies, stock
 
     def models(self, groups):
-        """A listing from our data is priced only by the models that have not seen it."""
+        # listing from our data -> only models that didn't see it in training
         used = sorted(set(folds(list(groups)).tolist())) if groups else range(len(self.price_models))
         return [self.price_models[k] for k in used]
 
     @staticmethod
     def estimate(row, models):
-        """Log price per m2 by the price model."""
+        # log price per m2
         return float(np.mean([m.predict(row)[0] for m in models]))
 
     def run(self, row, photos):
@@ -121,7 +116,7 @@ class Analyzer:
         condition = apartment_condition(table)
         lid = int(row.index[0])
         copies, stock = self.find_copies(lid, hashes)
-        # the flat itself and its copies in our data: must not be used to judge it
+        # don't judge the flat by itself or its copies
         if lid in self.catalog.index:
             groups = {self.catalog.group[lid]}
         else:
@@ -135,7 +130,7 @@ class Analyzer:
         near = find_similar(row, self.catalog, skip)
         fair = fair_price(estimate, near)
 
-        # shared photos mean the same flat only if the parameters agree (developers reuse their photos)
+        # developers reuse photos, so check the params too
         others, x = self.catalog[self.catalog.index.isin(copies)], row.iloc[0]
         same = ((others.district == x.district) & ((others.area_m2 - x.area_m2).abs() <= 5)
                 & ((others.rooms - x.rooms).abs() <= 1) & ((others.floor - x.floor).abs() <= 1))

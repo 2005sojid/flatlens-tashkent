@@ -1,6 +1,6 @@
-"""FlatLens user bot.
+"""FlatLens bot for users.
 
-    python -m bot.main         # USER_BOT_TOKEN in .env, models in models/demo
+python -m bot.main    # needs USER_BOT_TOKEN in .env and models/demo
 """
 import asyncio
 import json
@@ -26,7 +26,7 @@ log = logging.getLogger("flatlens")
 NO_PREVIEW = LinkPreviewOptions(is_disabled=True)
 MANUAL_LINE = re.compile(r"^\s*(\d{1,2})\s+(\d+(?:[.,]\d+)?)\s+(\d{1,2})\s*/\s*(\d{1,2})\s+\$?([\d ,]+)\s*\$?\s*$")
 MAX_MANUAL_PHOTOS = 15
-ALBUM = 10               # Telegram sends at most 10 photos in one album
+ALBUM = 10               # telegram max per album
 
 HELP = """<b>FlatLens</b> checks apartment listings in Tashkent.
 
@@ -53,12 +53,10 @@ class State:
 
 
 async def run_model(fn, *args):
-    """One model call at a time, outside the event loop, so the bot keeps answering."""
+    # one model at a time, in a thread, otherwise the bot freezes
     async with State.lock:
         return await asyncio.to_thread(fn, *args)
 
-
-# ---- report
 
 async def send_report(update, context, row, photos, status):
     await status.edit_text("🔍 Looking at the photos and comparing prices...")
@@ -103,7 +101,6 @@ async def on_heat(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 def heat_cards(r):
-    """Grad-CAM of every photo of the listing, for the class the network chose."""
     p = r.table[P_COLS].values
     cards = []
     for i, photo in enumerate(r.photos):
@@ -112,8 +109,7 @@ def heat_cards(r):
     return cards
 
 
-# ---- saved examples
-
+# /examples
 def example_row(folder):
     return olx.to_row(json.loads((folder / "offer.json").read_text(encoding="utf-8")))
 
@@ -138,8 +134,7 @@ async def on_example(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await send_report(update, context, row, [p.read_bytes() for p in sorted(folder.glob("*.jpg"))], status)
 
 
-# ---- manual input
-
+# /manual
 async def on_manual(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["manual"] = {"photos": []}
     names = list(DISTRICTS.items())
@@ -198,8 +193,6 @@ async def on_manual_line(update, context, match):
         "Now send the photos of the apartment, then press the button.",
         reply_markup=Keyboard([[Button("✅ Check", callback_data="mgo|")]]))
 
-
-# ---- photos and text
 
 async def read_photo(message):
     f = await (message.photo[-1] if message.photo else message.document).get_file()
@@ -276,7 +269,7 @@ def main():
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO,
                         handlers=[logging.StreamHandler(), logging.FileHandler(LOG_DIR / "user_bot.log", encoding="utf-8")])
-    logging.getLogger("httpx").setLevel(logging.WARNING)       # its log lines contain the token
+    logging.getLogger("httpx").setLevel(logging.WARNING)       # httpx logs urls with the token
     token = os.getenv("USER_BOT_TOKEN")
     if not token:
         raise SystemExit("USER_BOT_TOKEN is empty, see .env.example")

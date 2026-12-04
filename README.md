@@ -44,6 +44,26 @@ The seller's words about the renovation are not used by any model, the bot only 
 | [`bot/`](bot/README.md) | user bot |
 | `windows/` | autostart of both bots |
 
+## What is not ours
+
+| what | used for |
+|---|---|
+| PyTorch, numpy, scipy, pandas, Pillow | layers and autograd, arrays, sparse matrix, tables, images |
+| requests, python-telegram-bot, python-dotenv | OLX and bank API, both bots, settings |
+| ideas from papers, code written by us | residual blocks (ResNet, He et al. 2015), step 1 of FlatNet (SimCLR, Chen et al. 2020), Grad-CAM (Selvaraju et al. 2017), dHash, gradient boosted trees |
+| CLIP ViT-L/14 (OpenAI), pretrained | one reference row in the photo table only, no FlatLens model uses it |
+
+Data: public OLX.uz listings, November 2026. Exchange rate in the bot: Central Bank of Uzbekistan.
+
+## Limitations
+
+- These are asking prices, not deal prices.
+- The models trust the listing parameters: a wrong market or an area with an attic makes the comparison worse.
+- Old and fresh renovation are sometimes confused, by people too.
+- One city, one site, one month.
+
+Next step: the same approach for houses and land, with satellite photos.
+
 ## Setup
 
 Python 3.12.

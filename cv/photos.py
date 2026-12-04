@@ -1,8 +1,6 @@
-"""Photos for training: one packed file on the disk, batches, random changes (augmentation).
+"""Photo packing, batch loading and augmentation for training.
 
-    python -m cv.photos     # once: all photos -> PACK_DIR/photos.bin + index.npz
-
-The whole photo is squeezed to 224x224 (no crop): walls, floor and ceiling at the edges matter.
+    python -m cv.photos   # run once, -> PACK_DIR/photos.bin + index.npz
 """
 import io
 import queue
@@ -20,7 +18,7 @@ SIZE = 224
 
 
 def shrink(source):
-    """File (path or file object) -> 224x224 RGB image."""
+    """squeeze whole photo to 224x224, no crop (edges matter: walls, floor)"""
     im = Image.open(source)
     im.draft("RGB", (SIZE * 2, SIZE * 2))
     return im.convert("RGB").resize((SIZE, SIZE), Image.BILINEAR, reducing_gap=2)
@@ -31,12 +29,12 @@ def shrink_to_jpeg(path):
         out = io.BytesIO()
         shrink(path).save(out, "JPEG", quality=90)
         return out.getvalue()
-    except Exception:        # a broken file is skipped
+    except Exception:        # broken file, skip
         return b""
 
 
 class Pack:
-    """All photos by file name, read from the packed file. Threads are enough: JPEG decoding releases the GIL."""
+    """Reads photos from the packed file by name. Threads are ok, JPEG decoding releases the GIL"""
 
     def __init__(self, workers=8):
         with np.load(PACK_DIR / "index.npz") as z:
@@ -52,7 +50,7 @@ class Pack:
         return np.asarray(Image.open(io.BytesIO(self.data[start:start + size].tobytes())).convert("RGB"))
 
     def batch(self, names):
-        """uint8 tensor N x 3 x 224 x 224"""
+        """uint8, N x 3 x 224 x 224"""
         out = np.empty((len(names), SIZE, SIZE, 3), np.uint8)
 
         def put(i):
@@ -61,7 +59,7 @@ class Pack:
         return torch.from_numpy(out).permute(0, 3, 1, 2).contiguous()
 
     def stream(self, names, batches):
-        """Yields (indices, photos); the next batches are prepared in the background."""
+        """yields (indices, photos), next batches load in a background thread"""
         ready = queue.Queue(6)
 
         def work():
@@ -83,16 +81,14 @@ def in_order(n, size):
 
 
 def augment(x, smallest=0.55):
-    """Random changes, different for every photo: crop, mirror, small rotation, colours, a grey rectangle.
-
-    x: uint8 batch on the GPU, smallest: the smallest crop. Returns the normalized batch."""
+    """random crop/mirror/rotation/colours per photo, x is uint8 on GPU, returns normalized"""
     n, dev = len(x), x.device
 
     def between(lo, hi):
         return torch.rand(n, device=dev) * (hi - lo) + lo
 
     x = x.float() / 255
-    # crop, stretch, rotation and mirror in one affine transform
+    # crop + stretch + rotate + mirror as one affine transform
     scale, ratio, angle = between(smallest, 1.05), torch.exp(between(-0.2, 0.2)), between(-0.12, 0.12)
     sx, sy = scale * ratio, scale / ratio
     mirror = (torch.rand(n, device=dev) < 0.5).float() * 2 - 1
@@ -102,14 +98,14 @@ def augment(x, smallest=0.55):
                          torch.stack([sx * sin * mirror, sy * cos, ty], 1)], 1)
     grid = F.affine_grid(theta, x.shape, align_corners=False)
     x = F.grid_sample(x, grid, mode="bilinear", padding_mode="reflection", align_corners=False)
-    # brightness, contrast, saturation, warm / cold lamps
+    # brightness, contrast, saturation, lamp colour
     x = x * between(0.7, 1.3)[:, None, None, None]
     mean = x.mean((1, 2, 3), keepdim=True)
     x = (x - mean) * between(0.7, 1.3)[:, None, None, None] + mean
     grey = x.mean(1, keepdim=True)
     x = (x - grey) * between(0.7, 1.3)[:, None, None, None] + grey
     x = (x * (1 + (torch.rand(n, 3, 1, 1, device=dev) - 0.5) * 0.12)).clamp(0, 1)
-    # a quarter of the photos gets a grey rectangle
+    # grey box on ~1/4 of photos
     for i in torch.nonzero(torch.rand(n, device=dev) < 0.25).flatten().tolist():
         h, w = np.random.randint(30, 90, 2)
         a, b = np.random.randint(0, SIZE - h), np.random.randint(0, SIZE - w)

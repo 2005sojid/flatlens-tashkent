@@ -1,14 +1,7 @@
-"""Gradient boosted trees written from scratch with numpy.
-
-Every feature is cut into 64 bins. A tree grows level by level, the best split has the largest gain
-
-    gain = GL^2 / (nL + l2) + GR^2 / (nR + l2) - G^2 / (n + l2)
-
-Huber loss: residuals are clipped at `delta`, so absurd asking prices cannot pull the model.
-"""
+"""Gradient boosted trees in numpy, split gain = GL^2/(nL+l2) + GR^2/(nR+l2) - G^2/(n+l2)"""
 import numpy as np
 
-BINS = 64          # bin 0 = missing value
+BINS = 64          # bin 0 is for missing
 
 
 class GBM:
@@ -24,11 +17,11 @@ class GBM:
         return out
 
     def _tree(self, B, g, cols):
-        """Split feature and bin of every node (heap order) and the leaf values."""
+        # nodes stored in heap order
         F = len(cols)
         feat = np.full(2 ** self.depth - 1, -1)
         cut = np.zeros(2 ** self.depth - 1, np.int64)
-        node = np.zeros(len(B), np.int64)                 # position inside the level
+        node = np.zeros(len(B), np.int64)                 # index inside current level
         for level in range(self.depth):
             K = 2 ** level
             G, N = np.zeros((K, F, BINS)), np.zeros((K, F, BINS))
@@ -54,7 +47,6 @@ class GBM:
 
     @staticmethod
     def _step(B, node, feat, cut, start):
-        """Move every row one level down."""
         f = feat[start + node]
         right = (f >= 0) & (B[np.arange(len(B)), np.maximum(f, 0)] > cut[start + node])
         return node * 2 + right
@@ -75,7 +67,7 @@ class GBM:
         self.base, self.trees = float(np.median(y)), []
         pred = np.full(len(y), self.base)
         for _ in range(self.rounds):
-            g = np.clip(y - pred, -self.delta, self.delta)
+            g = np.clip(y - pred, -self.delta, self.delta)     # huber, crazy prices don't pull too much
             r = rng.random(len(y)) < self.rows
             cols = rng.permutation(X.shape[1])[:max(1, int(X.shape[1] * self.cols))]
             feat, cut, leaf = self._tree(B[r], g[r], cols)

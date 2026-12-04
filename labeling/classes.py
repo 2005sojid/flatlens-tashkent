@@ -1,4 +1,4 @@
-"""Photo classes, labeling rules and example photos (shared by the bot and the scripts)."""
+"""Photo classes, labeling rules and example photos."""
 
 CLASSES = {
     0: "Не квартира",
@@ -6,10 +6,9 @@ CLASSES = {
     2: "Старый",
     3: "Свежий ремонт",
 }
-# The pilot had 5 classes: 3 Классика and 4 Современный were often confused, so they were merged
-# into "3 Свежий ремонт" (see labeling/README.md)
-PILOT_TO_CURRENT = {4: 3}   # 3 Классика stays 3, 4 Современный -> 3
-UNSURE = -1   # "не понятно", not used for training
+# pilot had 5 classes, 3 Классика and 4 Современный got merged into 3
+PILOT_TO_CURRENT = {4: 3}
+UNSURE = -1   # not used for training
 
 RULES = """<b>Как размечать</b>: идём по шагам, первый подходящий ответ и есть класс.
 
@@ -34,7 +33,7 @@ RULES = """<b>Как размечать</b>: идём по шагам, перв�
 Провода вместо люстр и пустая комната не важны: если стены и пол отделаны, это не 1.
 Не видно отделки или совсем непонятно → <b>❓</b>"""
 
-# file names in PHOTOS_DIR, picked by hand from the first downloaded photos
+# picked by hand
 EXAMPLES = {
     0: ["66625985_0.jpg", "66656635_1.jpg", "66351784_0.jpg", "65970280_0.jpg", "66440295_2.jpg", "66703246_3.jpg",
         "63649590_0.jpg", "66554353_1.jpg"],

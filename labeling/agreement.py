@@ -1,7 +1,6 @@
-"""How much do annotators agree: Cohen's and Fleiss' kappa, which classes are confused.
+"""Annotator agreement (Cohen / Fleiss kappa) and confused classes.
 
-    python -m labeling.agreement                 # pilot: everyone labeled the same photos
-    python -m labeling.agreement --batch main    # main round: photos labeled by two people
+    python -m labeling.agreement [--batch main]
 """
 import argparse
 from itertools import combinations
@@ -16,7 +15,7 @@ K = len(CLASSES)
 
 
 def fleiss_kappa(table):
-    """table[i, j] = how many annotators put photo i into class j (same count per photo)."""
+    # table[i, j] = how many people put photo i in class j
     n = table.sum(axis=1)[0]
     p_j = table.sum(axis=0) / table.sum()
     p_i = ((table ** 2).sum(axis=1) - n) / (n * (n - 1))
@@ -34,7 +33,7 @@ def cohen_kappa(a, b):
 
 
 def double_labeled(d):
-    """Main round: every test photo has two labels from two different people (who exactly varies)."""
+    # main round, test photos have 2 labels from different people
     d = d[d.label != UNSURE]
     two = d.groupby("photo").filter(lambda g: len(g) == 2).sort_values(["photo", "annotator"])
     pairs = two.groupby("photo").label.agg(list)
@@ -42,12 +41,11 @@ def double_labeled(d):
     if not len(pairs):
         return
     a, b = np.array(pairs.tolist()).T
-    both = np.r_[a, b], np.r_[b, a]                  # symmetric: the order of the two people doesn't matter
+    both = np.r_[a, b], np.r_[b, a]                  # both orders, order doesn't matter
     print(f"Agreement: {(a == b).mean():.0%}, kappa: {cohen_kappa(*both):.3f}\n")
     conf = pd.crosstab(pd.Series(both[0], name="one"), pd.Series(both[1], name="other"))
     print("Confusion (diagonal = agreement, counted both ways):")
     print(conf.to_string())
-    # every person compared with whoever labeled the same photo
     other = two.merge(two, on="photo")
     other = other[other.annotator_x != other.annotator_y]
     print("\nAgreement with the second person, per annotator:")
@@ -64,7 +62,7 @@ def main(batch="pilot"):
         double_labeled(d)
         return
     wide = d.pivot(index="photo", columns="annotator", values="label")
-    finished = wide.columns[wide.notna().mean() >= 0.9]   # skip annotators who have just started
+    finished = wide.columns[wide.notna().mean() >= 0.9]   # skip people who just started
     print(f"{len(wide)} photos, finished: {list(finished)}, not yet: {list(wide.columns.drop(finished))}")
     wide = wide[finished]
     print("'can not tell' per annotator:", (wide == UNSURE).sum().to_dict())
@@ -81,7 +79,7 @@ def main(batch="pilot"):
     for a, b in combinations(full.columns, 2):
         print(f"  {a}-{b}: {cohen_kappa(full[a], full[b]):.2f}")
 
-    # confusion over all pairs: how often class i of one annotator meets class j of another
+    # confusion over all pairs of annotators
     conf = np.zeros((K, K), int)
     for a, b in combinations(full.columns, 2):
         for x, y in zip(full[a], full[b]):

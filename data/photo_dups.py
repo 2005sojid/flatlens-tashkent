@@ -1,10 +1,6 @@
-"""Find copies of the same apartment by their photos.
+"""Group listings of the same flat by near-identical photos (dHash).
 
-    python -m data.photo_dups      # -> data/processed/photo_groups.csv
-
-dHash: the photo is shrunk to 9x8 grey pixels, one bit = "the left pixel is brighter than the right one".
-Listings that share a photo (at most MAX_DIST different bits) are one group. A photo in MAX_LISTINGS or more
-listings is a render or a facade, not a copy.
+    python -m data.photo_dups
 """
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
@@ -16,13 +12,13 @@ from PIL import Image
 from config import CLEAN_CSV, GROUPS_CSV, PHOTOS_DIR
 
 MAX_DIST = 4          # bits out of 64
-MAX_LISTINGS = 8      # a "photo" shared by more listings is a render/facade, not a copy
+MAX_LISTINGS = 8      # more than that = render or facade
 
 
 def dhash(path):
     try:
         im = Image.open(path)
-        im.draft("L", (64, 64))   # fast: let the JPEG decoder shrink the image
+        im.draft("L", (64, 64))   # much faster decode
         a = np.asarray(im.convert("L").resize((9, 8), Image.LANCZOS), dtype=np.int16)
     except Exception:
         return None
@@ -31,9 +27,7 @@ def dhash(path):
 
 
 def find_groups(photo_ids, hashes):
-    """Union-find over listings. If two hashes differ in <= 4 bits, at least one of their 5 parts is the same,
-    so only photos with an equal part are compared.
-    """
+    # <= 4 different bits means one of 5 hash parts matches, so only compare inside buckets
     parent = {}
 
     def find(i):
@@ -60,7 +54,6 @@ def find_groups(photo_ids, hashes):
             a, b = np.nonzero(np.triu(dist <= MAX_DIST, 1))
             pairs.update((int(m[i]), int(m[j])) for i, j in zip(a, b))
 
-    # ignore "photos" shared by too many listings (renders, facades of a big complex)
     linked = defaultdict(set)
     for i, j in pairs:
         linked[i].add(ids[j])

@@ -1,4 +1,4 @@
-"""Scores of a photo classifier on human labels, written by hand (no sklearn)."""
+"""Classifier scores on human labels, no sklearn."""
 from pathlib import Path
 
 import numpy as np
@@ -19,13 +19,12 @@ def f1_per_class(m):
 
 
 def score(L, proba):
-    """L: rows of cv.labels.load_labels, proba: N x 4.
-    macro_f1, accuracy, f1_*: only photos where people agree; accuracy_random: only random photos;
-    agree_with_people: share of all votes equal to the prediction (two people agree on 84%)."""
+    """proba is N x 4. f1 and accuracy only on photos where people agree"""
     pred = proba.argmax(1)
     c = L.clear.values
     m = confusion(L.label.values[c], pred[c])
     rnd = c & L.stratum.fillna("").str.contains("random").values
+    # agree_with_people: share of votes that match the prediction (people agree with each other on 84%)
     votes = L[[f"p{k}" for k in range(N_CLASSES)]].values
     f1 = f1_per_class(m)
     return {"macro_f1": round(float(f1.mean()), 3), "accuracy": round(float((pred == L.label.values)[c].mean()), 3),

@@ -1,9 +1,6 @@
-"""Pictures of the final FlatNet on the test photos.
+"""Confusion matrix and Grad-CAM examples of the final FlatNet on test photos.
 
-    python -m cv.figures      # -> cv/results/confusion.csv, cv/results/gradcam.jpg
-
-confusion.csv  rows: label of people, columns: answer of the network (506 test photos with one clear answer)
-gradcam.jpg    one sure and right test photo of every class, with the places that decided the class
+    python -m cv.figures   # -> cv/results/confusion.csv, cv/results/gradcam.jpg
 """
 import numpy as np
 import pandas as pd
@@ -32,7 +29,7 @@ def main():
     cards = []
     for c in NAMES:
         right = np.where((L.label.values == c) & (p.argmax(1) == c))[0]
-        i = right[np.argsort(-p[right, c])][len(right) // 4]          # sure, but not the most obvious one
+        i = right[np.argsort(-p[right, c])][len(right) // 4]          # sure but not the most obvious one
         cards.append(heat_card(images[i], model.heatmap(images[i], c), c, p[i, c]))
     cards = [Image.open(card) for card in cards]
     w, h = cards[0].size

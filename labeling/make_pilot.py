@@ -1,8 +1,6 @@
-"""Pick 100 photos for the pilot round (all annotators label the same photos).
+"""Pick 100 photos for the pilot round, one per flat.
 
     python -m labeling.make_pilot
-
-About 20 photos for every renovation type stated by the seller, one photo per apartment, 15 unfinished rooms picked by hand.
 """
 import random
 
@@ -14,14 +12,14 @@ from labeling.classes import EXAMPLES
 
 SEED = 42
 GROUPS = [   # (seller's renovation, market, how many)
-    (["Черновая отделка", "Предчистовая отделка"], None, 10),   # -> mostly "not an apartment"
-    (["Требует ремонта"], "secondary", 20),                      # -> old
-    (["Средний"], "secondary", 15),                              # -> old / classic
-    (["Евроремонт"], "secondary", 20),                           # -> mostly classic
-    (["Евроремонт", "Авторский проект"], "new", 20),             # -> modern
+    (["Черновая отделка", "Предчистовая отделка"], None, 10),
+    (["Требует ремонта"], "secondary", 20),
+    (["Средний"], "secondary", 15),
+    (["Евроремонт"], "secondary", 20),
+    (["Евроремонт", "Авторский проект"], "new", 20),
 ]
 
-HAND_PICKED = [   # bare walls / plaster and screed, one photo per apartment
+HAND_PICKED = [   # unfinished rooms
     "59079427_3.jpg", "65140481_8.jpg", "66455590_2.jpg", "66538812_6.jpg", "66562104_2.jpg",
     "66615047_1.jpg", "66665504_5.jpg", "66714341_2.jpg", "66751326_1.jpg", "66848798_2.jpg",
     "66291038_1.jpg", "66577484_1.jpg", "66706687_6.jpg", "66784240_6.jpg", "66795503_4.jpg",

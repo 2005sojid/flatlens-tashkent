@@ -1,4 +1,4 @@
-"""One live OLX listing: link -> parameters and photos (the same API and fields as data/scrape.py)."""
+"""Loads one OLX listing by link: parameters + photos. Same API as data/scrape.py."""
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -9,17 +9,17 @@ import requests
 from data.clean import fix_fields, table
 from data.scrape import API, BASE_QUERY, NUMERIC, parse, session
 
-# OLX writes the listing id in base 62 at the end of the link; note "w" before "v"
+# id at the end of the link is base 62, w comes before v in their alphabet!
 ALPHABET = "0123456789abcdefghijklmnopqrstuwvxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 LINK = re.compile(r"olx\.uz/\S*?-ID([0-9A-Za-z]+)\.html")
-PHOTO_SIZE = dict(width=640, height=640)       # the size FlatNet was trained on
+PHOTO_SIZE = dict(width=640, height=640)       # FlatNet was trained on this size
 MAX_PHOTOS = 15
-RATE_URL = "https://cbu.uz/ru/arkhiv-kursov-valyut/json/USD/"      # Central Bank of Uzbekistan
-rate = {"sum": 11967.4, "time": 0.0}       # OLX rate on the day our data was collected, if the bank does not answer
+RATE_URL = "https://cbu.uz/ru/arkhiv-kursov-valyut/json/USD/"      # central bank
+rate = {"sum": 11967.4, "time": 0.0}       # fallback: OLX rate when we scraped
 
 
 class ListingError(Exception):
-    """The message is shown to the user."""
+    """text goes to the user"""
 
 
 def listing_id(text):
@@ -50,7 +50,7 @@ def fetch_offer(lid):
 
 
 def to_row(raw):
-    """Parsed offer (data.scrape.parse) -> one-row table with the columns of listings_clean.csv."""
+    """parsed offer -> one row like in listings_clean.csv"""
     d = pd.DataFrame([raw]).set_index(pd.Index([raw["id"]], name="id"), drop=False)
     for c in NUMERIC + ["price_usd"]:
         d[c] = pd.to_numeric(d[c].astype(str).str.replace(",", ".").str.strip(), errors="coerce").astype(float)
@@ -74,7 +74,6 @@ def to_row(raw):
 
 
 def download_photos(urls):
-    """List of JPEG bytes. A photo that does not load is skipped."""
     def get(link):
         try:
             r = session.get(link.format(**PHOTO_SIZE), timeout=15)
@@ -86,7 +85,6 @@ def download_photos(urls):
 
 
 def sum_per_dollar():
-    """Today's rate, asked at most every 6 hours."""
     if time.time() - rate["time"] > 6 * 3600:
         rate["time"] = time.time()
         try:
@@ -97,10 +95,9 @@ def sum_per_dollar():
 
 
 def load(lid):
-    """(row, photos) of a live listing."""
     raw = parse(fetch_offer(lid))
     in_sum = raw["currency"] == "UZS" and raw["price"]
-    if in_sum and not raw["price_usd"]:           # OLX converts prices in search results, but not here
+    if in_sum and not raw["price_usd"]:           # OLX gives $ only in search results
         raw["price_usd"] = raw["price"] / sum_per_dollar()
     row = to_row(raw)
     if in_sum:

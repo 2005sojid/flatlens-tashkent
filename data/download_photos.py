@@ -1,9 +1,6 @@
-"""Download photos of the apartments. Can be stopped and restarted.
+"""Download listing photos as {id}_{n}.jpg, can be restarted.
 
-    python -m data.download_photos                  # all apartments
-    python -m data.download_photos --sample 8000    # random 8000 apartments
-
-Photos are saved as {listing id}_{number}.jpg, files that already exist are skipped.
+    python -m data.download_photos [--sample 8000]
 """
 import argparse
 import time
@@ -14,39 +11,37 @@ import requests
 
 from config import CLEAN_CSV, PHOTOS_DIR
 
-DELAY = 0.3             # seconds before every photo
+DELAY = 0.3
 WORKERS = 4
 MAX_PHOTOS = 15         # per listing
-WIDTH = HEIGHT = 640    # OLX resizes photos to fit this box
+WIDTH = HEIGHT = 640    # OLX resizes to fit this
 SEED = 42
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; flatlens-study/1.0)"}
 
 
 def download(url, path):
-    """Save one photo. Returns False if it could not be downloaded."""
     for attempt in range(4):
         time.sleep(DELAY)
-        pause = 5 * 2 ** attempt                    # 5, 10, 20, 40 s
+        pause = 5 * 2 ** attempt
         try:
             r = requests.get(url, headers=HEADERS, timeout=30)
         except requests.RequestException:
             time.sleep(pause)
             continue
         if r.status_code == 200 and r.content:
-            part = path.with_suffix(".part")        # no half-written jpg if the script is stopped
+            part = path.with_suffix(".part")        # no broken jpg if stopped midway
             part.write_bytes(r.content)
             part.replace(path)
             return True
-        if r.status_code in (404, 410):             # the listing was removed
+        if r.status_code in (404, 410):             # listing removed
             return False
-        if r.status_code == 429:                    # too many requests
+        if r.status_code == 429:
             pause = 120
         time.sleep(pause)
     return False
 
 
 def download_listing(row):
-    """Photos of one listing: (downloaded, failed)."""
     done = failed = 0
     for n, link in enumerate(row.photo_urls.split()[:MAX_PHOTOS]):
         path = PHOTOS_DIR / f"{row.id}_{n}.jpg"

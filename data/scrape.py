@@ -1,9 +1,7 @@
-"""Collect apartment-for-sale listings in Tashkent from OLX.uz (public JSON API, no names or phones).
+"""Scrape Tashkent apartments for sale from the OLX.uz API.
 
-    python -m data.scrape                 # full run, can be restarted
-    python -m data.scrape --max 100       # quick test
-
-One query returns at most 1000 listings, so the price range is split in halves until every part is smaller.
+    python -m data.scrape            # can be restarted
+    python -m data.scrape --max 100  # quick test
 """
 import argparse
 import csv
@@ -16,10 +14,10 @@ import requests
 from config import RAW_CSV
 
 API = "https://www.olx.uz/api/v1/offers/"
-BASE_QUERY = {"category_id": 13, "region_id": 5, "city_id": 4, "currency": "UYE"}  # apartments / sale / Tashkent, prices in $
-API_CAP = 1000          # API never returns more than this per query
+BASE_QUERY = {"category_id": 13, "region_id": 5, "city_id": 4, "currency": "UYE"}  # flats for sale, Tashkent, in $
+API_CAP = 1000          # OLX returns max 1000 per query
 PAGE = 50
-DELAY = 1.5             # seconds between API requests
+DELAY = 1.5
 
 NUMERIC = ["number_of_rooms", "total_area", "total_living_area", "kitchen_area",
            "floor", "total_floors", "ceiling_height"]
@@ -36,7 +34,6 @@ session.headers.update({"User-Agent": "Mozilla/5.0 (compatible; flatlens-study/1
 
 
 def get(url, params=None):
-    """GET with a polite pause and a few retries on errors / rate limits."""
     for attempt in range(5):
         time.sleep(DELAY)
         try:
@@ -48,7 +45,7 @@ def get(url, params=None):
             print(f"  HTTP {r.status_code}, retry {attempt + 1}")
         except requests.RequestException as e:
             print(f"  {type(e).__name__}, retry {attempt + 1}")
-        time.sleep(10 * 2 ** attempt)   # 10s, 20s, 40s, ...
+        time.sleep(10 * 2 ** attempt)
     return None
 
 
@@ -60,7 +57,7 @@ def search(lo, hi, offset=0, limit=PAGE):
 
 
 def price_ranges(lo, hi):
-    """Split [lo, hi] until each range has < API_CAP listings."""
+    # split price range in halves until each part is under API_CAP
     total = search(lo, hi, limit=1)["metadata"]["total_elements"]
     if total == 0:
         return []
@@ -87,18 +84,17 @@ def parse(offer):
         "description": re.sub(r"<br\s*/?>", "\n", offer.get("description") or "").strip(),
         "created_time": offer.get("created_time"),
         "last_refresh_time": offer.get("last_refresh_time"),
-        "business": offer.get("business"),       # True = agency / developer
+        "business": offer.get("business"),       # agency or developer
         "district_id": district.get("id"),
         "district": district.get("name"),
-        "lat": geo.get("lat"),                   # not used: often just the centre of the city
+        "lat": geo.get("lat"),                   # often just city centre, not used
         "lon": geo.get("lon"),
         "price": price.get("value"),
         "currency": price.get("currency"),
-        # listings priced in sum come with a converted $ value
         "price_usd": price.get("value") if price.get("currency") == "UYE" else price.get("converted_value"),
         "negotiable": price.get("negotiable"),
         "n_photos": len(offer.get("photos", [])),
-        # links contain {width}x{height}, filled in by download_photos.py
+        # {width}x{height} is filled in download_photos.py
         "photo_urls": " ".join(p["link"] for p in offer.get("photos", [])),
         "scraped_at": datetime.now().isoformat(timespec="seconds"),
     }

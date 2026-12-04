@@ -1,4 +1,4 @@
-"""CLIP embeddings of the labeled photos for one reference row of the comparison table. No FlatLens model uses them.
+"""CLIP embeddings of labeled photos, only for a reference row in the comparison table.
 
     pip install open_clip_torch
     python -m cv.clip_reference      # -> CLIP_FILE

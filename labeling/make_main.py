@@ -1,10 +1,6 @@
-"""Pick 3000 photos for the main labeling round.
+"""Pick 3000 photos for the main labeling round, writes main.csv and the bot db.
 
-    python -m labeling.make_main            # -> labeling/batches/main.csv + the bot database
-
-test 600 (two labels each), val 300: random photos, plus 150 test photos of rare classes.
-train 2100: random photos inside groups (stated renovation x market), rare groups more often.
-At most 2 photos per apartment, no near-identical photos.
+    python -m labeling.make_main
 """
 import argparse
 import random
@@ -20,10 +16,10 @@ from data.split import listing_groups, split_by_group
 
 SEED = 7
 OUT = Path(__file__).resolve().parent / "batches" / "main.csv"
-PER_LISTING = 2
+PER_LISTING = 2         # max photos per flat
 BARE = ["Черновая отделка", "Предчистовая отделка"]
 NEEDS = ["Требует ремонта"]
-# (stratum, split, how many, which listings); every stratum is a random sample of its listings' photos
+# (stratum, split, how many, which listings), rare groups get more
 STRATA = [
     ("test_random", "test", 450, lambda d: d.id > 0),
     ("test_rare", "test", 150, lambda d: d.ren.isin(BARE + NEEDS)),
@@ -55,7 +51,6 @@ def load_photos():
 
 
 def near_copy(h, taken):
-    """Is the hash within MAX_DIST bits of an already taken photo?"""
     if not taken:
         return False
     x = np.array(taken, dtype=np.uint64) ^ np.uint64(h)
@@ -65,7 +60,7 @@ def near_copy(h, taken):
 def pick(ph, seen):
     rng = random.Random(SEED)
     per_listing, per_group, taken, chosen = {}, {}, [], []
-    for p in seen:                                  # pilot + examples count as already taken
+    for p in seen:                                  # pilot + examples
         h = dhash(PHOTOS_DIR / p)
         if h is not None:
             taken.append(h)
@@ -112,7 +107,7 @@ def main():
     out = ph.loc[[i for i, _ in chosen], ["photo", "id", "group", "split"]].copy()
     out["stratum"] = [s for _, s in chosen]
     out["need"] = np.where(out.split == "test", 2, 1)
-    out = out.sample(frac=1, random_state=SEED)    # the bot picks at random anyway
+    out = out.sample(frac=1, random_state=SEED)
     OUT.parent.mkdir(exist_ok=True)
     out.to_csv(OUT, index=False)
 

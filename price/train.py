@@ -1,9 +1,5 @@
-"""Train the price model for the bot.
-
-    python -m price.train      # -> models/price.pkl, data/processed/price_estimates.csv
-
-5 models, each is trained on 4/5 of the apartments. An apartment from our data is priced by the model that
-has not seen it, a new listing gets the mean of the five.
+"""Trains the price model for the bot (5 fold models, new listing = mean of the 5).
+python -m price.train   -> models/price.pkl, data/processed/price_estimates.csv
 """
 import pickle
 
@@ -17,14 +13,13 @@ from price.similar import LOOK, fair_price, find_similar, unit_look
 
 
 def look_scale():
-    """Mean and spread of the 384 look numbers over all apartments (photos only, no prices)."""
+    # over all apartments, only photos so no leak
     with np.load(LOOK_FILE) as z:
         look = z["look"].astype(float)
     return np.nanmean(look, 0), np.nanstd(look, 0) + 1e-6
 
 
 def load_apartments():
-    """One row per apartment: parameters, text, group of copies, split, condition and look by photos."""
     d = pd.read_csv(CLEAN_CSV, low_memory=False).set_index("id")
     text = pd.read_csv(RAW_CSV, usecols=["id", "title", "description"], low_memory=False).drop_duplicates("id")
     condition = pd.read_csv(CONDITION_CSV).set_index("id").drop(columns="n_photos")
@@ -45,7 +40,7 @@ def errors(estimate, price):
 
 
 def out_of_fold(d):
-    """Every apartment gets its place score and estimate from a model that has not seen it."""
+    # each apartment is priced by the model that didn't see it
     fold, models = folds(d.group), []
     estimate, place = np.zeros(len(d)), np.zeros(len(d))
     for k in range(5):
@@ -57,7 +52,6 @@ def out_of_fold(d):
 
 
 def fair_prices(rows, catalog):
-    """Fair price per m2 of every row, as in the bot."""
     return np.array([fair_price(x.estimate.iloc[0], find_similar(x, catalog, {x.group.iloc[0]}))
                      for x in (rows.loc[[i]] for i in rows.index)])
 

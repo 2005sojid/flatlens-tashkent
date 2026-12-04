@@ -1,14 +1,10 @@
-"""SQLite storage for the labeling bot.
-
-Pilot: everyone labels every photo. Main round: a photo needs `need` labels (1 or 2), the annotators share the work.
-A photo shown to someone is reserved for RESERVE_MIN minutes.
-"""
+"""SQLite database of the labeling bot."""
 import sqlite3
 import time
 
 from config import LABELS_DB
 
-RESERVE_MIN = 20
+RESERVE_MIN = 20       # shown photo is reserved for this long
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS photos (photo TEXT PRIMARY KEY, batch TEXT, file_id TEXT);
 CREATE TABLE IF NOT EXISTS users  (user_id INTEGER PRIMARY KEY, name TEXT, code TEXT);
@@ -18,7 +14,7 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS shown (photo TEXT, user_id INTEGER, ts REAL, PRIMARY KEY (photo, user_id));
 CREATE INDEX IF NOT EXISTS photos_batch ON photos (batch);
 """
-NEW_COLUMNS = {"need": "INTEGER", "split": "TEXT", "stratum": "TEXT"}   # added for the main round
+NEW_COLUMNS = {"need": "INTEGER", "split": "TEXT", "stratum": "TEXT"}   # for main round
 
 
 def connect(path=LABELS_DB):
@@ -41,7 +37,7 @@ def add_photos(con, photos, batch):
 
 
 def add_round(con, rows, batch):
-    """rows: (photo, need, split, stratum). Photos already in the db (pilot, examples) are skipped."""
+    # rows: (photo, need, split, stratum)
     con.executemany("INSERT OR IGNORE INTO photos (photo, batch, need, split, stratum) VALUES (?, ?, ?, ?, ?)",
                     [(p, batch, n, s, st) for p, n, s, st in rows])
     con.commit()
@@ -60,7 +56,6 @@ def add_user(con, user_id, name):
 
 
 def next_photo(con, user_id, batch):
-    """A random photo of the batch that this user has not labeled and that still needs labels."""
     since = time.time() - RESERVE_MIN * 60
     row = con.execute("""
         SELECT p.photo, p.file_id FROM photos p
@@ -72,7 +67,7 @@ def next_photo(con, user_id, batch):
                   AND NOT EXISTS (SELECT 1 FROM labels l WHERE l.photo = s.photo AND l.user_id = s.user_id))
                < p.need)
         ORDER BY p.file_id IS NULL, RANDOM() LIMIT 1""", (batch, user_id, user_id, since)).fetchone()
-    # photos already uploaded to Telegram first: they open in ~1 s
+    # uploaded photos first, they open faster
     return row or (None, None)
 
 
@@ -82,7 +77,7 @@ def mark_shown(con, photo, user_id):
 
 
 def progress(con, user_id, batch):
-    """(labeled by this user, total for this user). In the main round total = own + what is still left."""
+    # (done, total), in main round total = done + left
     done = con.execute("""SELECT COUNT(*) FROM labels JOIN photos USING (photo)
                           WHERE user_id = ? AND batch = ?""", (user_id, batch)).fetchone()[0]
     if con.execute("SELECT COUNT(*) FROM photos WHERE batch = ? AND need IS NOT NULL", (batch,)).fetchone()[0]:
@@ -92,7 +87,6 @@ def progress(con, user_id, batch):
 
 
 def round_left(con, batch, user_id=None):
-    """Labels still missing in the round (for one user: only photos they haven't labeled)."""
     return con.execute("""
         SELECT COALESCE(SUM(MAX(p.need - (SELECT COUNT(*) FROM labels l WHERE l.photo = p.photo), 0)), 0)
         FROM photos p WHERE p.batch = ? AND p.need IS NOT NULL
@@ -110,7 +104,6 @@ def save_label(con, photo, user_id, label):
 
 
 def undo_last(con, user_id, batch):
-    """Delete the user's last label in the batch, return that photo."""
     row = con.execute("""SELECT photo FROM labels JOIN photos USING (photo)
                          WHERE user_id = ? AND batch = ? ORDER BY ts DESC LIMIT 1""",
                       (user_id, batch)).fetchone()
@@ -121,7 +114,6 @@ def undo_last(con, user_id, batch):
 
 
 def reset_user(con, user_id, batch):
-    """Delete all labels of the user in the batch."""
     con.execute("""DELETE FROM labels WHERE user_id = ?
                    AND photo IN (SELECT photo FROM photos WHERE batch = ?)""", (user_id, batch))
     con.commit()

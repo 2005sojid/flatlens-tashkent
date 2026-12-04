@@ -1,6 +1,6 @@
-"""Run FlatNet on the photos of all apartments.
+"""Runs FlatNet on all apartment photos.
 
-    python -m cv.apartments      # -> listing_condition.csv (condition), listing_look.npz (384 numbers)
+    python -m cv.apartments   # -> listing_condition.csv, listing_look.npz
 """
 import numpy as np
 import pandas as pd

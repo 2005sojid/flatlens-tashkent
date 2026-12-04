@@ -1,8 +1,6 @@
-"""Export labels from the bot database to CSV and copy the database to another disk.
+"""Export labels to csv and back up the db (the bot runs it every 30 min).
 
-    python -m labeling.export      # -> data/processed/photo_labels.csv
-
-The bot does it every 30 minutes. Annotators are codes (A1, A2, ...), names stay in the local database.
+    python -m labeling.export
 """
 import logging
 import sqlite3
@@ -38,7 +36,7 @@ def export(path=LABELS_CSV):
 
 
 def backup_db():
-    """sqlite backup works while the bot is writing."""
+    # sqlite backup is safe while the bot writes
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     out = BACKUP_DIR / f"labels_{datetime.now():%Y%m%d_%H%M%S}.db"
     src, dst = sqlite3.connect(LABELS_DB), sqlite3.connect(out)
